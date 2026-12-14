@@ -35,3 +35,8 @@ dialog{max-width:calc(100vw - 32px)}.export-link{gap:12px;flex-wrap:wrap}
   .peak-tools button {flex:1 0 100%; text-align:left}
   .selection-inputs input {width:100%}
 }
+
+.segment-controls {margin:12px 21px; font-size:13px; line-height:1.5}
+.segment-controls label {display:block; color:var(--ink); margin-bottom:4px}
+.segment-controls select {width:100%; max-width:100%; font:13px var(--mono); min-height:40px}
+.segment-controls p {margin:4px 0; color:var(--muted)}

@@ -235,8 +235,8 @@
       "bytes": 9481
     },
     "docs/QUICKSTART.md": {
-      "sha256": "9615d2de7a1cba8f9fabacc06f23cd7d4720cdb51436ab7e34aac4a5aab386b6",
-      "bytes": 7698
+      "sha256": "af2d1dc0c4cca7d7640ea0cbda1378359859fed82ac59bea348dccff31ad419e",
+      "bytes": 8167
     },
     "docs/RELEASE_VERIFICATION.md": {
       "sha256": "abb2a78b7f24c632b26ab2088700e5269c3fefb619f1b85a3cd33030832514ea",
@@ -631,8 +631,8 @@
       "bytes": 3740
     },
     "scripts/check_waterfall_browser.py": {
-      "sha256": "2efcf7a7e6224ffc39b29a93e4f433feddc58ef3075629d2268faaa341840b51",
-      "bytes": 3177
+      "sha256": "f99bbed2e7fd04246cab47ab2de2121be343db74796105e3e1fd7d978e5572f1",
+      "bytes": 7067
     },
     "scripts/evaluate_external.py": {
       "sha256": "43da3a3e3edc135fb816631b07f1f58dd453066e9a3395f3a8838cd34c7f280e",
@@ -663,8 +663,8 @@
       "bytes": 8282
     },
     "scripts/test_product_state.cjs": {
-      "sha256": "763bd38e7f7aa9dfcecce38c092cee6c81648497938479dd8d5b1dbe206dd4ae",
-      "bytes": 21214
+      "sha256": "2f5c1a908b75aec69a32204fc748398f04657314148579b8ebacbfebcca02bbe",
+      "bytes": 24127
     },
     "scripts/train_classifier.py": {
       "sha256": "6a3565c8a603816a08a3d79882ef505011f3cc0f3a0b0153ce0a1696b9538c22",
@@ -819,24 +819,24 @@
       "bytes": 3056
     },
     "src/etherglass/web/api.html": {
-      "sha256": "07129956aa04be9c3423413c6a66ee5dc0bf6d5b9266b218198a018946ceea01",
-      "bytes": 6554
+      "sha256": "e8768098eef097e5dd3401fb2c2c27ddce78cf0304142e4eefd11d6b2d05a92f",
+      "bytes": 6684
     },
     "src/etherglass/web/app.js": {
-      "sha256": "221efc5cdee08f1ddd3028cdfb825ef12d7f5abd0c9d7f04494da6611d54ad67",
-      "bytes": 33412
+      "sha256": "03b8cef6963bba28ec8413f2120e08588e3d28522352a688e61adf6e7e795b85",
+      "bytes": 35687
     },
     "src/etherglass/web/index.html": {
-      "sha256": "459b93e8e746413dc0c2a7d95cd552a2a60521e21b4e427011cb6c1bd672386c",
-      "bytes": 12475
+      "sha256": "f068d1a4f219d40c83bfc02c4422f53bfee42aebc65e4955a3dd8ae5cd1c7062",
+      "bytes": 12823
     },
     "src/etherglass/web/style.css": {
-      "sha256": "eeb727a40246ac5f093c2409b88f60eb4093c4934389df9c3882dd73f648ee1b",
-      "bytes": 26632
+      "sha256": "443f0ac4cf8d8de981d1e5b9e34caf41614d96845b1490f3c4aef97a79c11ed4",
+      "bytes": 26929
     },
     "tests/test_app.py": {
-      "sha256": "5f293fdda8c4559815105dfc2cbf62d668e80022f04e527d6df8b0e0c8b8e8db",
-      "bytes": 5171
+      "sha256": "a75020ff3f4efdb116495ddb091cec84a89a27a6e3590878a4daec45588272cd",
+      "bytes": 6331
     },
     "tests/test_classification.py": {
       "sha256": "709fb19742a857822e826f99e28ce277a4346af16b9d7f37a59d4f03f0a7d157",

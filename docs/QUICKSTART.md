@@ -47,7 +47,7 @@ Open the loopback address printed in the terminal. If the port is occupied, choo
 1. Select **Load reference capture**. This generates a fixed, independently seeded QPSK target with overlapping chirp interference. The raw traces come from those samples.
 2. The target is centered at baseband 0 Hz with a symbol rate of 125,000 baud in a 1 Msps recording. These are explicit simulation priors, not automatically discovered protocol properties.
 3. Choose **Hybrid** and **Separate selected interval**. Switch between mixture, recovered target, and residual. Spectrum, complex envelope, and raw I/Q cloud update together.
-4. Drag within the waterfall to choose a time interval and target offset. Numeric start/stop controls provide the same operation without a pointer. **Apply** refreshes the selection; **Reset** returns to the complete recording.
+4. Drag within the waterfall to choose a time interval and target offset. Numeric start/stop controls provide the same operation without a pointer. **Apply** refreshes the selection. **Reset** restores the plotted tuning segment, or the full recording for a single segment.
 5. Inspect the evidence panel. Classification can abstain. The reconstruction log includes runtime, consistency, and reference metrics only for the synthetic reference capture.
 6. **Export evidence** downloads a ZIP containing I/Q data, SigMF metadata, and the analysis report and selected samples for the completed analysis/component. A changed draft must be applied or reconstructed before export.
 
@@ -76,6 +76,13 @@ on the **original** capture. The display holds each frequency bin's
 maximum over a row. Peaks in the same row can occur at different times.
 Use the Welch spectrum for an averaged density. The waterfall always
 shows the mixture, including when reviewing a reconstructed component.
+
+The outermost CSS pixel at each plot edge snaps to the exact boundary
+so a full drag works in either direction. Clicking a frequency edge
+alone is refused. A multi-segment SigMF capture offers a **Tuning segment**
+selector. Choose a segment to draft its original sample range, then press
+**Apply** to change the analyzed center. A crossing draft identifies the
+boundary before either inspection or reconstruction is sent.
 
 ## Your own recording
 

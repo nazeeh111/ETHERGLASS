@@ -160,4 +160,66 @@ test('display edges split only the even Nyquist bin and preserve a sparse peak',
    else assert.deepEqual(rgba.slice(-4),rgba.slice(4,8));
  }
 });
+test('first and last reachable pixels include both edges despite fractional layout origins',async()=>{
+ for(const a of [fixture(),fieldFixture()]){
+  for(const [left,top,width,height] of [[0,0,800,290],[1.5,20.5,800,290],[12.4,30.8,345.3,240.6]]){
+   for(const reverse of [true,false]){
+    const v=view();v.receive(a);
+    const w=v.get('waterfall');
+    w.getBoundingClientRect=()=>({left,top,width,height});
+    const start={pointerId:1,clientX:Math.ceil(left),clientY:Math.ceil(top)};
+    const end={pointerId:1,clientX:Math.ceil(left+width)-1,clientY:Math.ceil(top+height-28)-1};
+    v.get('target-center').value='123';v.get('target-center').emit('input');
+    w.emit('pointerdown',reverse?end:start);
+    w.emit('pointerup',reverse?start:end);
+    assert.equal(v.eval('readDraft().target_center'),0);
+    assert.equal(v.eval('readDraft().start_sample'),a.selection.start_sample);
+    assert.equal(v.eval('readDraft().stop_sample'),a.selection.stop_sample);
+    assert.equal(v.get('export-button').disabled,false);
+   }
+  }
+ }
+});
+
+function retuned(start=0, stop=2048) {
+ const a=fixture('retuned');
+ a.num_samples=stop-start;
+ a.selection.start_sample=start;a.selection.stop_sample=stop;
+ a.provenance.metadata={captures:[
+   {'core:sample_start':0,'core:frequency':100000000},
+   {'core:sample_start':2048,'core:frequency':200000000},
+ ]};
+ return a;
+}
+test('known retunes refuse crossing Apply and Separate before any network request',async()=>{
+ for (const action of ['apply','separate']){
+   const v=view();v.receive(retuned());
+   assert.equal(v.get('segment-controls').hidden,false);
+   v.get('stop-ms').value='3.072';v.get('stop-ms').emit('input');
+   assert.match(v.get('selection-summary').textContent,/sample 2048/);
+   if(action==='apply')v.get('apply-selection').click();
+   else v.get('separate-form').emit('submit');
+   await flush();
+   assert.equal(v.pending.length,0);
+   assert.match(v.get('message').textContent,/sample 2048/);
+   assert.equal(v.get('export-button').disabled,true);
+   assert.equal(v.eval('state.analysis.selection.stop_sample'),2048);
+ }
+});
+test('segment control drafts exactly one segment and reset stays with the displayed segment',async()=>{
+ const v=view();v.receive(retuned());
+ v.get('segment').value='1';v.get('segment').emit('change');
+ assert.equal(v.pending.length,0);assert.equal(v.get('export-button').disabled,true);
+ v.get('apply-selection').click();
+ let body=JSON.parse(v.pending[0].options.body);
+ assert.deepEqual([body.start_sample,body.stop_sample],[2048,4096]);
+ v.resolve(retuned(2048,4096));await flush();
+ assert.equal(v.get('segment').value,'1');
+ for(const [a,start,stop] of [[retuned(80,2000),0,2048],[retuned(3000,4000),2048,4096]]){
+  const view2=view();view2.receive(a);
+  view2.get('reset-selection').click();
+  body=JSON.parse(view2.pending[0].options.body);
+  assert.deepEqual([body.start_sample,body.stop_sample],[start,stop]);
+ }
+});
 (async()=>{let failures=0;for(const [name,fn] of cases){try{await fn();console.log('PASS',name);}catch(error){failures++;console.error('FAIL',name,error.message);}}console.log(`${cases.length-failures}/${cases.length} passed`);process.exitCode=failures?1:0;})();

@@ -178,6 +178,41 @@ function renderSelectedClassification() {
 }
 function renderDiagnostics(a) {const separation=a.separation,el=$("diagnostics"),diag=separation?.diagnostics||a.diagnostics||{};text("method-label",separation?String(separation.method||$("method").value).toUpperCase():"DSP OBSERVATION");el.className="";el.replaceChildren();const dl=document.createElement("dl");dl.className="diagnostic-table";for(const [key,value] of Object.entries(diag)){if(value==null||typeof value==="object")continue;const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key.replaceAll("_"," ");dd.textContent=typeof value==="number"?fmt(value,4):String(value);dl.append(dt,dd);}if(!dl.children.length){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent="Components";dd.textContent=String(separation?.components?.length||0);dl.append(dt,dd);}el.append(dl);if(separation?.uncertainty){const u=separation.uncertainty;const block=document.createElement("div");block.className="uncertainty-note";const title=document.createElement("strong");title.textContent="ENSEMBLE UNCERTAINTY / "+String(u.status||"unavailable").toUpperCase();block.append(title);const details=document.createElement("p");details.textContent=Number.isFinite(u.relative_disagreement_rms)?`Three-seed relative disagreement: ${fmt(u.relative_disagreement_rms*100,2)}%. `:"";if(Number.isFinite(u.waveform_error_rms_upper))details.textContent+=`Synthetic-domain ${fmt(u.nominal_coverage*100,0)}% marginal RMS error bound: ${fmt(u.waveform_error_rms_upper,4)} input units. `;details.textContent+=u.reason||"";block.append(details);el.append(block);}const limits=separation?.limitations||["Input diagnostics describe the samples. They do not identify a transmitter or establish channel parameters."];if(limits.length){const ul=document.createElement("ul");ul.className="limitation-list";for(const limit of limits){const li=document.createElement("li");li.textContent=String(limit);ul.append(li);}el.append(ul);}}
 function renderRegions(a) {const regions=a.regions||[];text("region-count",regions.length+" DETECTED");const el=$("regions");el.replaceChildren();if(!regions.length){const p=document.createElement("p");p.textContent="No occupied region exceeds the detector's threshold.";el.append(p);return;}regions.slice(0,12).forEach((r,index)=>{const item=document.createElement("div");item.className="region-item";const label=document.createElement("span");label.textContent="REGION "+String(index+1).padStart(2,"0");const bounds=document.createElement("strong");bounds.style.fontWeight="400";bounds.textContent=unit(r.frequency_low_hz)+" → "+unit(r.frequency_high_hz);item.append(label,bounds);if(Number.isFinite(r.power_db)){const power=document.createElement("small");power.textContent=fmt(r.power_db,1)+" dB";item.append(power);}el.append(item);});}
+function tuningSegments(a) {
+  const entries = a.provenance?.metadata?.captures;
+  const size = a.original_num_samples || a.num_samples;
+  if (!entries?.length) return [{start:0, stop:size}];
+  return entries.map((item,i)=>({
+    start:item["core:sample_start"],
+    stop:entries[i+1]?.["core:sample_start"] ?? size,
+    frequency:item["core:frequency"],
+  }));
+}
+
+function showSegments(a) {
+  const parts = tuningSegments(a);
+  $("segment-controls").hidden = parts.length < 2;
+  text("reset-selection", parts.length > 1 ? "Reset segment" : "Reset selection");
+  $("segment").replaceChildren(...parts.map(({start,stop,frequency},i)=>{
+    const option = document.createElement("option");
+    option.value = String(i);
+    option.textContent = `[${start}, ${stop})` + (Number.isFinite(frequency) ? " · " + unit(frequency) : "");
+    option.disabled = stop - start < 64;
+    return option;
+  }));
+}
+
+function crossingMessage(end) {
+  return `Tuning changes at sample ${end}. End the selection there or choose a single segment.`;
+}
+
+$("segment").addEventListener("change",event=>{
+  if (!state.analysis || event.target.value==="") return;
+  const part = tuningSegments(state.analysis)[Number(event.target.value)];
+  setDraftInterval(part.start,part.stop);
+  reviseDraft(["start_sample","stop_sample"]);
+});
+
 function setDraftInterval(start,stop) {
   $("start-ms").value = String(start*1000/state.analysis.sample_rate);
   $("stop-ms").value = String(stop*1000/state.analysis.sample_rate);
@@ -185,6 +220,14 @@ function setDraftInterval(start,stop) {
 function selectionSummary() {
   const s = state.selection;
   if (!state.analysis) return;
+  const parts = tuningSegments(state.analysis);
+  const index = parts.findIndex(p=>s && p.start <= s.start && s.start < p.stop);
+  const crossing = index >= 0 && s.stop > parts[index].stop;
+  $("segment").value = index < 0 || crossing ? "" : String(index);
+  if (crossing) {
+    text("selection-summary", crossingMessage(parts[index].stop));
+    return;
+  }
   text("selection-summary", s
     ? `${isDraft()?"DRAFT · ":""}samples [${s.start}, ${s.stop}) · target ${unit(s.center)}`
     : "Complete the interval and target offset.");
@@ -195,7 +238,7 @@ function receive(a,{operation=null}={}) {
   const previousTrace=state.trace,requested=operation?.requestDraft||readDraft(),sel=a.selection||{};
   const preserve=key=>operation&&state.fieldRevisions[key]!==operation.fieldRevisions[key];
   const accepted={start_sample:finite(sel.start_sample),stop_sample:finite(sel.stop_sample,a.num_samples),target_center:finite(sel.target_center),symbol_rate:sel.symbol_rate==null?null:Number(sel.symbol_rate),method:a.separation?.method||requested.method};
-  state.analysis=a;state.drag=null;resetPeakRow(a.waterfall);state.invalidReceipt=false;state.acceptedDraft=accepted;
+  state.analysis=a;state.drag=null;showSegments(a);resetPeakRow(a.waterfall);state.invalidReceipt=false;state.acceptedDraft=accepted;
   state.trace=operation&&state.traceRevision!==operation.traceRevision?previousTrace:"mixture";
   if(state.trace!=="mixture"&&!a.separation?.components?.length)state.trace="mixture";
   if(!preserve("start_sample"))$("start-ms").value=String(accepted.start_sample*1000/a.sample_rate);
@@ -220,15 +263,22 @@ $("import-form").addEventListener("submit",event=>{event.preventDefault();run(as
 function submitSelection({reset=false, separate=false}={}) {
   if (!state.analysis) return;
   const message = separate ? "Reconstructing the selected interval…" :
-    reset ? "Restoring the full recording…" : "Recalculating views for the selected interval…";
+    reset ? "Restoring the recorded segment…" : "Recalculating views for the selected interval…";
   run(async operation=>{
     const a = state.analysis, size = a.original_num_samples || a.num_samples;
     const {method, ...draft} = readDraft();
-    if (reset) {draft.start_sample = 0; draft.stop_sample = size;}
+    const parts = tuningSegments(a);
+    if (reset) {
+      const part = parts.find(p=>p.start<=a.selection.start_sample && a.selection.start_sample<p.stop);
+      draft.start_sample = part.start;
+      draft.stop_sample = part.stop;
+    }
     const {start_sample:start, stop_sample:stop, target_center:center, symbol_rate:prior} = draft;
     if (!Number.isFinite(start) || !Number.isFinite(stop) || start < 0 || stop > size || stop-start < 64) {
       throw new Error("Choose at least 64 consecutive samples inside the recording. Stop is exclusive.");
     }
+    const boundary = parts.find(p=>start < p.stop && p.stop < stop);
+    if (boundary) throw new Error(crossingMessage(boundary.stop));
     if (!Number.isFinite(center) || Math.abs(center) >= a.sample_rate/2) {
       throw new Error("Enter a target offset strictly inside the frequency edges.");
     }
@@ -253,7 +303,20 @@ $("apply-selection").addEventListener("click",()=>submitSelection());
 document.querySelectorAll(".trace-button").forEach(button=>button.addEventListener("click",()=>{state.trace=button.dataset.trace;state.traceRevision++;document.querySelectorAll(".trace-button").forEach(b=>{const active=b===button;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});drawSpectrum();drawWaveform();drawConstellation();renderSelectedClassification();}));
 for(const id of ["target-center","symbol-rate","start-ms","stop-ms"])$(id).addEventListener("input",editDraft);
 $("method").addEventListener("change",editDraft);
-function dragPoint(event) {const rect=$("waterfall").getBoundingClientRect();return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/(rect.height-28)))};}
+function dragPoint(event) {
+  const rect = $("waterfall").getBoundingClientRect();
+  // The last hittable CSS pixel lies inside the exclusive right/bottom
+  // edge. Snap just the two edge pixels, including fractional origins.
+  function fraction(position, size) {
+    if (position <= 1) return 0;
+    if (position >= size - 1) return 1;
+    return position / size;
+  }
+  return {
+    x:fraction(event.clientX - rect.left, rect.width),
+    y:fraction(event.clientY - rect.top, rect.height - 28),
+  };
+}
 $("waterfall").addEventListener("pointerdown",event=>{if(!state.analysis||state.busy)return;const p=dragPoint(event);state.drag={x1:p.x,y1:p.y,x2:p.x,y2:p.y};$("waterfall").setPointerCapture(event.pointerId);drawWaterfall();});
 $("waterfall").addEventListener("pointermove",event=>{if(!state.drag)return;const p=dragPoint(event);state.drag.x2=p.x;state.drag.y2=p.y;drawWaterfall();});
 $("waterfall").addEventListener("pointerup",event=>{

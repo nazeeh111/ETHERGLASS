@@ -107,3 +107,26 @@ def test_peak_window_in_crop_reopens_identical_original_samples():
     with zipfile.ZipFile(io.BytesIO(exported.content)) as files:
         selected = load_bytes(files.read("capture.sigmf-data"), metadata=json.loads(files.read("capture.sigmf-meta")))
         np.testing.assert_array_equal(selected.samples, x[lo:hi])
+
+
+def test_retune_refused_directly_then_reopens_second_center_with_same_capture():
+    x = np.exp(2j*np.pi*np.arange(4096)/8).astype(np.complex64)
+    raw, meta = encode_sigmf(x, 1e6, 1e8)
+    meta["captures"].append({"core:sample_start": 2048, "core:frequency": 2e8})
+    response = client.post("/api/import", files={
+        "data_file": ("two.sigmf-data", raw),
+        "meta_file": ("two.sigmf-meta", json.dumps(meta).encode()),
+    })
+    assert response.status_code == 200
+    a = response.json()
+    assert a["selection"]["stop_sample"] == 2048
+    assert a["provenance"]["metadata"]["captures"] == meta["captures"]
+    payload = {"capture_id": a["capture_id"], "start_sample": 0, "stop_sample": 3072}
+    for inspect in (True, False):
+        refused = client.post("/api/analyze", json={**payload, "inspect_only": inspect, "symbol_rate": 125000})
+        assert refused.status_code == 422 and "tuning boundary" in refused.text
+    valid = client.post("/api/analyze", json={
+        **payload, "start_sample": 2048, "stop_sample": 4096, "inspect_only": True,
+    })
+    assert valid.status_code == 200
+    assert valid.json()["center_frequency"] == 2e8
