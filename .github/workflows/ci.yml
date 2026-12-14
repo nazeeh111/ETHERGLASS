@@ -8,8 +8,8 @@ jobs:
   core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
           cache: pip
@@ -26,8 +26,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
           cache: pip
@@ -38,12 +38,17 @@ jobs:
           pip install -e '.[test]'
       - name: Check numerical, metadata, model and API behavior
         run: pytest
+      - name: Review the peak window by keyboard in Chrome
+        run: |
+          node scripts/test_product_state.cjs
+          python -m pip install --only-binary=:all: playwright==1.65.2
+          python scripts/check_waterfall_browser.py
       - name: Verify bundled model and recording bytes
         run: python scripts/verify_artifacts.py
       - name: Exercise actual CPU demonstration and exports
         run: etherglass demo --method hybrid --output /tmp/etherglass-ci-demo
       - name: Retain reproducible demonstration report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cpu-demo-report
           path: /tmp/etherglass-ci-demo/analysis.json

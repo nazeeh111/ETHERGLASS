@@ -84,7 +84,12 @@ def main(argv=None):
                 (args.output / f"{name}.zip").write_bytes(export_zip(component, capture.sample_rate,
                     result["center_frequency"], {**report, "exported_component": name},
                     license=capture.metadata.get("global", {}).get("core:license")))
+        field = report["waterfall"]
+        row = field["peak_row"]
         print(json.dumps({"output": str(args.output.resolve()), "samples": result["num_samples"],
+                          "waterfall": {"aggregation": field["aggregation"], "units": field["units"],
+                                        "frames_per_row": field["frames_per_row"],
+                                        "strongest_frame": field["peak_frames"][row] if row is not None else None},
                           "classification": result["classification"],
                           "separation": result["separation"]["diagnostics"] if result["separation"] else None}, indent=2))
         return 0

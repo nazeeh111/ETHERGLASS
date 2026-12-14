@@ -1,6 +1,11 @@
 # Estimate a target. Keep the residual.
 
-An actual export/reopen journey from current source `f0ed9e43dd065eff2b91e7e27b1ac4fc8e65958f`, tree `627439d7ba1f8385a59968897bc3a277efce8e80`, version 0.1.1.dev0. The existing fixed synthetic reference uses seed 870001, 16384 complex samples at 1 MHz, known QPSK plus an overlapping chirp and noise. These are CC0 generated samples, not a private or over-the-air recording. No new training, calibration study, seed search or provider call was performed.
+A recorded November export/reopen journey from source `f0ed9e43dd065eff2b91e7e27b1ac4fc8e65958f`, tree `627439d7ba1f8385a59968897bc3a277efce8e80`, version 0.1.1.dev0. The existing fixed synthetic reference uses seed 870001, 16384 complex samples at 1 MHz, known QPSK plus an overlapping chirp and noise. These are CC0 generated samples, not a private or over-the-air recording. No new training, calibration study, seed search or provider call was performed.
+
+The archived arrays and picture use the original window grid. New
+analyses use [all-sample peak hold](../ARCHITECTURE.md#waterfall-and-sample-coordinates).
+To reproduce the November pixels, retain the supplied figure data and
+renderer. A new analysis can show different display rows for identical I/Q.
 
 ## Run and reopen the actual outputs
 
@@ -58,6 +63,6 @@ The mixture classifier abstains. The target's supported synthetic QPSK label che
 
 ## Actual observatory controls
 
-`etherglass serve` opens no browser and binds loopback; visit its printed URL. Load the reference, retain the explicit 0 Hz / 125 kbaud prior, run Hybrid, switch between target/residual/mixture, and export the matching completed state. The [current capture](observatory-current.png) shows this actual run with Residual selected. Numeric start/stop controls and Apply inspect a sample interval; reconstruction applies the selected method. This task also inspected 2–8 ms, reconstructed 6000 samples with Bandpass, refused a reversed 9–8 ms interval, and reopened the downloaded target SigMF pair. Export identity is tied to the completed analysis, not an uncommitted draft.
+`etherglass serve` opens no browser and binds loopback; visit its printed URL. Load the reference, retain the explicit 0 Hz / 125 kbaud prior, run Hybrid, switch between target/residual/mixture, and export the matching completed state. The [recorded capture](observatory-current.png) shows this actual run with Residual selected. Numeric start/stop controls and Apply inspect a sample interval; reconstruction applies the selected method. This task also inspected 2–8 ms, reconstructed 6000 samples with Bandpass, refused a reversed 9–8 ms interval, and reopened the downloaded target SigMF pair. Export identity is tied to the completed analysis, not an uncommitted draft.
 
-All expert controls and current-main model/evidence binding remain unchanged. No new product defect was established in this bounded journey. This is not a full UI/accessibility or hardware validation. See [complete tutorial](../QUICKSTART.md), [model card](../MODEL_CARD.md), [protocol](../../research/PROTOCOL.md), [licenses](../DATA_LICENSES.md) and [current API guide](../../src/etherglass/web/api.html) for the deeper contracts.
+This check covered the recorded build only. It cannot establish full accessibility or hardware performance. See [complete tutorial](../QUICKSTART.md), [model card](../MODEL_CARD.md), [protocol](../../research/PROTOCOL.md), [licenses](../DATA_LICENSES.md) and [current API guide](../../src/etherglass/web/api.html) for the deeper contracts.

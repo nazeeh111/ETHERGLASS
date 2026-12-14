@@ -92,3 +92,48 @@ evaluates the exact public inference path; and emits raw CSV/JSON. Figure script
 read those measured outputs. The reference mixture has a fixed seed chosen before
 its score was observed. Wheel resources copy released checkpoint bytes exactly.
 `ARTIFACTS.json` binds source, evidence, recordings, weights and media to a version.
+
+## Waterfall and sample coordinates
+
+The waterfall uses at most 128 rows and 256 frequency bins. Earlier
+previews spaced a fixed number of windows across a selection. A unit
+125 kHz tone confined to samples `[3000, 3256)` of a million-sample,
+1 MHz synthetic input fell between windows. It displayed only the
+−200 dB floor. The regression in [test_io_dsp.py](../tests/test_io_dsp.py)
+now locates the peak at 125 kHz and approximately −37.90 dB (input unit²/Hz).
+The display does more work on long recordings to cover every sample.
+The estimators and classifier never consume this overview.
+
+For a selection of length `L`, take `n = min(L, 256)` and use at least
+`ceil(L / floor(n/2))` centered Hann windows. Round this count up to a
+whole number of windows per display row. For `M` resulting transforms,
+window `k` centers on sample `floor((k + 0.5) L / M)`. The largest
+spacing is `hop_samples`. A half-window maximum step keeps every sample
+under nonzero weight, including both endpoints. The first and last
+windows may extend past the selection. Zero extension and normalization
+by `fs × sum(valid Hann weights²)` account for their shorter support.
+Their effective resolution differs from a full window. See SciPy's
+[centered STFT](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.ShortTimeFFT.html)
+and [two-sided density scaling](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html).
+
+Each frequency bin holds its maximum over the row's windows. This
+[peak-hold convention](https://www.keysight.com/tr/en/assets/9018-05678/user-manuals/9018-05678.pdf#page=188)
+retains brief energy at the cost of within-row timing. A row can combine
+different instants. Do not integrate it for total power. A batch contains
+at most 256 transforms. The output records `source_frame_count`,
+`frames_per_row`, `fft_size` and `aggregation`.
+
+- `time_s` gives display-row centers relative to the selection start.
+  `row_edges_samples` gives boundaries in the original recording, rounded
+  to the nearest sample with half-samples rounded up.
+- `peak_frames` gives one strongest contributing window per row in
+  original samples. Its support can cross a row boundary. The earliest
+  frame then the lowest frequency wins an exact tie. `peak_row` is the
+  strongest row, with the earliest row winning ties. A missing peak
+  above the floor is JSON `null`.
+- [FFT frequencies are bin centers](https://numpy.org/doc/stable/reference/generated/numpy.fft.fftfreq.html).
+  Even-length transforms have one [Nyquist bin](https://numpy.org/doc/stable/reference/generated/numpy.fft.fftshift.html)
+  split across the two plot edges. Both axes span the full observation.
+  A centered drag selects zero offset. Pointer and numeric edits use
+  original sample indices, so revisiting a crop cannot lose half a window
+  at either end.

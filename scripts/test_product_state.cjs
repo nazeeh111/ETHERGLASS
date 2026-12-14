@@ -63,4 +63,163 @@ test('background pointer input revokes completion focus ownership',async()=>{con
 test('background keyboard input revokes completion focus ownership',async()=>{const v=view();v.receive();v.get('separate-form').emit('submit');v.document.activeElement=v.document.body;v.dispatch('keydown',{key:'PageDown'});v.resolve();await flush();assert.equal(v.document.activeElement,v.document.body);});
 test('initiating pointer event does not revoke its own operation',async()=>{const v=view();v.receive();v.dispatch('pointerdown',{target:v.get('separate-button')});v.get('separate-form').emit('submit');v.document.activeElement=v.document.body;v.resolve();await flush();assert.equal(v.document.activeElement,v.get('result-context'));});
 test('initiating keyboard event does not revoke its own operation',async()=>{const v=view();v.receive();v.dispatch('keydown',{key:'Enter',target:v.get('separate-button')});v.get('separate-form').emit('submit');v.document.activeElement=v.document.body;v.resolve();await flush();assert.equal(v.document.activeElement,v.get('result-context'));});
+
+function fieldFixture(rate=1e6) {
+ const a=fixture();
+ a.sample_rate=rate;
+ a.selection={start_sample:1301,stop_sample:14637,target_center:0,symbol_rate:null};
+ a.original_num_samples=16384;
+ a.num_samples=a.selection.stop_sample-a.selection.start_sample;
+ a.duration=a.num_samples/rate;
+ a.waterfall={frequency_hz:[-rate/2,-rate/4,0,rate/4],time_s:[.000064,a.duration-.000064],
+   power_db:[[-200,-200,-200,-200],[-80,-60,-64,-30]],frames_per_row:2,
+   units:'dB (input unit²/Hz)',peak_row:1,peak_frames:[null,{
+     start_sample:12123,stop_sample:12379,frequency_hz:rate/4,power_db:-30,
+   }]};
+ return a;
+}
+test('full plot drags in both directions preserve a crop and center DC',async()=>{
+ for(const reverse of [false,true]){
+   const v=view(),a=fieldFixture();
+   v.receive(a);
+   const el=v.get('waterfall');
+   const start={pointerId:1,clientX:0,clientY:0},stop={pointerId:1,clientX:800,clientY:262};
+   el.emit('pointerdown',reverse?stop:start);
+   // A fast gesture may have no pointermove event.
+   el.emit('pointerup',reverse?start:stop);
+   assert.equal(v.eval('readDraft().start_sample'),1301);
+   assert.equal(v.eval('readDraft().stop_sample'),14637);
+   assert.equal(v.eval('readDraft().target_center'),0);
+   assert.equal(v.get('export-button').disabled,false);
+ }
+});
+test('exact edge clicks keep the previous target with an actionable warning',async()=>{
+ const v=view();v.receive(fieldFixture());
+ const el=v.get('waterfall'),event={pointerId:1,clientX:800,clientY:131};
+ el.emit('pointerdown',event);el.emit('pointerup',event);
+ assert.equal(v.eval('readDraft().target_center'),0);
+ assert.match(v.get('message').textContent,/strictly inside/);
+});
+test('peak window uses original samples and leaves a supplied target offset alone',async()=>{
+ const v=view(),a=fieldFixture(48000);
+ a.selection.target_center=125.12548256;
+ v.receive(a);
+ assert.equal(v.get('peak-row').value,'1');
+ assert.match(v.get('peak-reading').textContent,/strongest.*12 kHz.*12123, 12379/);
+ v.get('peak-row').value='0';v.get('peak-row').emit('input');
+ assert.equal(v.get('use-peak').disabled,true);
+ assert.match(v.get('peak-reading').textContent,/display floor/);
+ v.get('peak-row').value='1';v.get('peak-row').emit('input');
+ v.get('use-peak').click();
+ assert.equal(v.document.activeElement,v.get('apply-selection'));
+ assert.equal(v.get('export-button').disabled,true);
+ assert.equal(v.pending.length,0);
+ v.get('apply-selection').click();
+ const body=JSON.parse(v.pending[0].options.body);
+ assert.deepEqual([body.start_sample,body.stop_sample,body.target_center],[12123,12379,125.12548256]);
+ assert.equal(v.get('use-peak').disabled,true);
+});
+test('supported extreme rates reopen without manufacturing a draft',async()=>{
+ for(const rate of [1e-9,48000,1e15]){
+   const v=view(),a=fieldFixture(rate);
+   a.selection.target_center=rate/1234;
+   v.receive(a);
+   assert.equal(v.get('export-button').disabled,false);
+   assert.equal(v.eval('readDraft().target_center'),rate/1234);
+   v.get('use-peak').click();
+   assert.equal(v.eval('readDraft().start_sample'),12123);
+   assert.equal(v.eval('readDraft().stop_sample'),12379);
+ }
+});
+test('short or incomplete drafts cannot submit stale samples or offsets',async()=>{
+ for(const [id,value] of [['start-ms','14.6'],['target-center',''],['target-center','500000']]){
+   const v=view();v.receive(fieldFixture());
+   v.get(id).value=value;v.get(id).emit('input');
+   v.get('apply-selection').click();await flush();
+   assert.equal(v.pending.length,0);
+   assert.equal(v.get('message').getAttribute('role'),'alert');
+   assert.equal(v.get('export-button').disabled,true);
+   assert.equal(v.eval('state.analysis.selection.start_sample'),1301);
+ }
+});
+test('display edges split only the even Nyquist bin and preserve a sparse peak',async()=>{
+ const v=view();v.receive(fieldFixture());
+ v.eval(`document.createElement = () => ({
+   getContext(){return {
+     createImageData:(width,height)=>({data:new Uint8ClampedArray(width*height*4)}),
+     putImageData:img=>{this.colors=img.data;}
+   };}
+ })`);
+ for(const n of [64,65,256]){
+   const {image,crop}=v.eval(`waterfallRaster({power_db:[Array.from({length:${n}},(_,i)=>i===0?-40:-200)]})`);
+   assert.equal(image.width,n+(n%2===0?1:0));
+   assert.equal(crop,n%2===0?.5:0);
+   const rgba=Array.from(image.colors);
+   assert.ok(rgba[0]>rgba[4]);
+   if(n%2===0)assert.deepEqual(rgba.slice(-4),rgba.slice(0,4));
+   else assert.deepEqual(rgba.slice(-4),rgba.slice(4,8));
+ }
+});
+test('first and last reachable pixels include both edges despite fractional layout origins',async()=>{
+ for(const a of [fixture(),fieldFixture()]){
+  for(const [left,top,width,height] of [[0,0,800,290],[1.5,20.5,800,290],[12.4,30.8,345.3,240.6]]){
+   for(const reverse of [true,false]){
+    const v=view();v.receive(a);
+    const w=v.get('waterfall');
+    w.getBoundingClientRect=()=>({left,top,width,height});
+    const start={pointerId:1,clientX:Math.ceil(left),clientY:Math.ceil(top)};
+    const end={pointerId:1,clientX:Math.ceil(left+width)-1,clientY:Math.ceil(top+height-28)-1};
+    v.get('target-center').value='123';v.get('target-center').emit('input');
+    w.emit('pointerdown',reverse?end:start);
+    w.emit('pointerup',reverse?start:end);
+    assert.equal(v.eval('readDraft().target_center'),0);
+    assert.equal(v.eval('readDraft().start_sample'),a.selection.start_sample);
+    assert.equal(v.eval('readDraft().stop_sample'),a.selection.stop_sample);
+    assert.equal(v.get('export-button').disabled,false);
+   }
+  }
+ }
+});
+
+function retuned(start=0, stop=2048) {
+ const a=fixture('retuned');
+ a.num_samples=stop-start;
+ a.selection.start_sample=start;a.selection.stop_sample=stop;
+ a.provenance.metadata={captures:[
+   {'core:sample_start':0,'core:frequency':100000000},
+   {'core:sample_start':2048,'core:frequency':200000000},
+ ]};
+ return a;
+}
+test('known retunes refuse crossing Apply and Separate before any network request',async()=>{
+ for (const action of ['apply','separate']){
+   const v=view();v.receive(retuned());
+   assert.equal(v.get('segment-controls').hidden,false);
+   v.get('stop-ms').value='3.072';v.get('stop-ms').emit('input');
+   assert.match(v.get('selection-summary').textContent,/sample 2048/);
+   if(action==='apply')v.get('apply-selection').click();
+   else v.get('separate-form').emit('submit');
+   await flush();
+   assert.equal(v.pending.length,0);
+   assert.match(v.get('message').textContent,/sample 2048/);
+   assert.equal(v.get('export-button').disabled,true);
+   assert.equal(v.eval('state.analysis.selection.stop_sample'),2048);
+ }
+});
+test('segment control drafts exactly one segment and reset stays with the displayed segment',async()=>{
+ const v=view();v.receive(retuned());
+ v.get('segment').value='1';v.get('segment').emit('change');
+ assert.equal(v.pending.length,0);assert.equal(v.get('export-button').disabled,true);
+ v.get('apply-selection').click();
+ let body=JSON.parse(v.pending[0].options.body);
+ assert.deepEqual([body.start_sample,body.stop_sample],[2048,4096]);
+ v.resolve(retuned(2048,4096));await flush();
+ assert.equal(v.get('segment').value,'1');
+ for(const [a,start,stop] of [[retuned(80,2000),0,2048],[retuned(3000,4000),2048,4096]]){
+  const view2=view();view2.receive(a);
+  view2.get('reset-selection').click();
+  body=JSON.parse(view2.pending[0].options.body);
+  assert.deepEqual([body.start_sample,body.stop_sample],[start,stop]);
+ }
+});
 (async()=>{let failures=0;for(const [name,fn] of cases){try{await fn();console.log('PASS',name);}catch(error){failures++;console.error('FAIL',name,error.message);}}console.log(`${cases.length-failures}/${cases.length} passed`);process.exitCode=failures?1:0;})();

@@ -66,7 +66,21 @@
           <div class="panel-heading"><div><span class="panel-number">A</span><h2>Time–frequency field</h2><span class="panel-subtitle">SPECTRAL POWER</span></div><div class="plot-controls"><span class="legend"><i class="legend-mixture"></i>Mixture</span><button type="button" id="reset-selection" class="text-button" disabled>Reset selection</button></div></div>
           <div class="axis-top"><span id="frequency-caption">BASEBAND FREQUENCY / Hz</span><span id="power-caption">RELATIVE POWER / dB</span></div>
           <div class="spectrum-frame"><canvas id="spectrum" aria-label="Power spectrum of the current recording" role="img"></canvas><div id="spectrum-empty" class="empty-plot">SPECTRUM WILL APPEAR HERE</div></div>
-          <div class="waterfall-frame"><canvas id="waterfall" tabindex="0" aria-label="Time-frequency waterfall. Drag to select a time interval and frequency; use numeric selection controls below for keyboard access." role="img"></canvas><div id="waterfall-empty" class="empty-waterfall"><div class="empty-reticle" aria-hidden="true"><i></i><i></i></div><h3>Every signal leaves a structure.</h3><p>Load a capture to reveal its time and frequency signature.</p></div><div class="waterfall-scale"><span>HIGH</span><i></i><span>LOW</span></div></div>
+          <div class="waterfall-frame"><canvas id="waterfall" aria-describedby="peak-note" aria-label="Time-frequency waterfall. Drag to select a time interval and frequency; use numeric selection controls below for keyboard access." role="img"></canvas><div id="waterfall-empty" class="empty-waterfall"><div class="empty-reticle" aria-hidden="true"><i></i><i></i></div><h3>Every signal leaves a structure.</h3><p>Load a capture to reveal its time and frequency signature.</p></div><div class="waterfall-scale"><span>HIGH</span><i></i><span>LOW</span></div></div>
+          <section class="peak-review" id="peak-review" aria-label="Mixture waterfall inspection" hidden>
+            <div class="peak-tools">
+              <label for="peak-row">Review row</label>
+              <input id="peak-row" type="range" min="0" max="0" value="0" step="1" aria-describedby="peak-note">
+              <button type="button" class="text-button" id="use-peak" disabled>Use peak window</button>
+            </div>
+            <output id="peak-reading" for="peak-row"></output>
+            <p id="peak-note"></p>
+          </section>
+          <div class="segment-controls" id="segment-controls" hidden>
+            <label for="segment">Tuning segment · samples</label>
+            <select id="segment" aria-describedby="segment-note"></select>
+            <p id="segment-note">Choose one interval and apply it. Reset restores the segment in the current plot.</p>
+          </div>
           <div class="selection-strip"><div><span class="selection-symbol">⌖</span><span id="selection-summary">Drag the field to select an interval and target frequency</span></div><div class="selection-inputs"><label for="start-ms">START / ms</label><input id="start-ms" type="number" step="any" value="0" min="0" disabled><label for="stop-ms">STOP / ms</label><input id="stop-ms" type="number" step="any" value="0" min="0" disabled><button type="button" id="apply-selection" class="text-button" disabled>Apply</button></div></div>
         </section>
 

@@ -48,7 +48,7 @@ def analyze(capture: Capture, *, start_sample: int = 0, stop_sample: int | None 
                              "sha256": capture.source_sha256,
                              "metadata": capture.metadata},
               "warnings": list(capture.warnings), **summary,
-              "waterfall": waterfall(x, capture.sample_rate),
+              "waterfall": waterfall(x, capture.sample_rate, sample_offset=start_sample),
               "regions": occupied_regions(summary["spectrum"]), "diagnostics": diagnostics(x),
               "separation": None}
     from .classification import classify

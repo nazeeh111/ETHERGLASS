@@ -19,18 +19,94 @@ def spectrum(x: np.ndarray, fs: float, bins: int = 512) -> dict:
             "units": "dB (input unit²/Hz)", "fft_size": n}
 
 
-def waterfall(x: np.ndarray, fs: float, bins: int = 256, max_frames: int = 128) -> dict:
-    x = np.asarray(x, dtype=np.complex128)
-    n = min(bins, len(x))
-    hop = max(n // 2, int(np.ceil(max(0, len(x) - n) / max(1, max_frames - 1))))
-    starts = np.arange(0, len(x) - n + 1, hop, dtype=int)
+def _periodograms(samples, windows, window, centers, fs):
+    """Two-sided densities with zero extension and edge energy correction."""
+    n = len(window)
+    starts = centers - n // 2
+    last = len(samples) - n
+    frames = windows[starts.clip(0, last)]
+    energy = np.full(centers.shape, np.dot(window, window))
+    # Only the first and last few cells can have partial windows.
+    for i, j in zip(*np.nonzero((starts < 0) | (starts > last)), strict=True):
+        start = starts[i, j]
+        lo, hi = max(0, -start), min(n, len(samples) - start)
+        frames[i, j] = 0
+        frames[i, j, lo:hi] = samples[start + lo:start + hi]
+        energy[i, j] = np.dot(window[lo:hi], window[lo:hi])
+    density = abs(np.fft.fft(frames * window, axis=-1)) ** 2
+    density /= fs * energy[:, :, None]
+    return np.fft.fftshift(density, axes=-1)
+
+
+def waterfall(x: np.ndarray, fs: float, bins: int = 256, max_frames: int = 128,
+              *, sample_offset: int = 0) -> dict:
+    """Peak-hold overview of a contiguous selection, in bounded FFT batches.
+
+    Uniform time cells partition the selection. Each cell contributes one
+    centered, overlapping Hann transform. Pool adjacent cells into display
+    rows, retaining the most energetic bin's actual source window for review.
+    """
+    x = np.asarray(x)
+    size = len(x)
+    n = min(bins, size)
+    if n < 1 or max_frames < 1 or not np.isfinite(fs) or fs <= 0:
+        raise ValueError("Supply samples, positive bins, display rows and sample rate.")
+    half = max(1, n // 2)
+    required = (size + half - 1) // half
+    rows = min(max_frames, required)
+    per_row = (required + rows - 1) // rows
+    count = rows * per_row
+    frequencies = np.fft.fftshift(np.fft.fftfreq(n, 1 / fs))
     window = signal.windows.hann(n, sym=False)
-    frames = np.stack([x[t:t + n] * window for t in starts])
-    p = np.abs(np.fft.fftshift(np.fft.fft(frames, axis=-1), axes=-1)) ** 2 / (fs * np.sum(window ** 2))
-    return {"time_s": ((starts + n / 2) / fs).tolist(),
-            "frequency_hz": np.fft.fftshift(np.fft.fftfreq(n, 1 / fs)).tolist(),
-            "power_db": power_db(p).tolist(), "hop_samples": hop, "fft_size": n,
-            "units": "dB (input unit²/Hz)"}
+    windows = np.lib.stride_tricks.sliding_window_view(x, n)
+    power = np.zeros((rows, n))
+    best = np.zeros(rows)
+    centers = np.zeros(rows, dtype=np.int64)
+    peak_bins = np.zeros(rows, dtype=np.int64)
+
+    # Keep at most 256 transforms in flight. Grouping by whole rows avoids a
+    # scattered reduction and keeps even long inputs independent of file size.
+    batch_rows = max(1, 256 // per_row)
+    for first in range(0, rows, batch_rows):
+        group = np.arange(first, min(rows, first + batch_rows))
+        for k in range(0, per_row, 256):
+            frames = group[:, None] * per_row + np.arange(k, min(per_row, k + 256))
+            center = ((2 * frames + 1) * size) // (2 * count)
+            density = _periodograms(x, windows, window, center, fs)
+            power[group] = np.maximum(power[group], density.max(axis=1))
+
+            # In an exact tie keep the first frame, then the lowest bin.
+            positions = density.reshape(len(group), -1).argmax(axis=1)
+            frame, freq = np.divmod(positions, n)
+            local = np.arange(len(group))
+            values = density[local, frame, freq]
+            changed = values > best[group]
+            target = group[changed]
+            best[target] = values[changed]
+            centers[target] = center[local, frame][changed]
+            peak_bins[target] = freq[changed]
+
+    # The overview floor is a display convention. Do not invent a frequency
+    # or a useful window for a silent row.
+    db = power_db(power)
+    peaks = []
+    for row, (center, freq) in enumerate(zip(centers, peak_bins, strict=True)):
+        start = int(center) - n // 2
+        peaks.append(None if best[row] <= 1e-20 else {
+            "start_sample": sample_offset + max(start, 0),
+            "stop_sample": sample_offset + min(start + n, size),
+            "frequency_hz": float(frequencies[freq]),
+            "power_db": float(db[row, freq]),
+        })
+    return {
+        "time_s": ((np.arange(rows) + 0.5) * size / rows / fs).tolist(),
+        "row_edges_samples": (sample_offset + (2 * np.arange(rows + 1) * size + rows) // (2 * rows)).tolist(),
+        "frequency_hz": frequencies.tolist(), "power_db": db.tolist(),
+        "peak_frames": peaks, "peak_row": int(best.argmax()) if best.max() > 1e-20 else None,
+        "aggregation": "per-bin peak hold", "frames_per_row": per_row,
+        "source_frame_count": count, "hop_samples": (size + count - 1) // count,
+        "fft_size": n, "units": "dB (input unit²/Hz)",
+    }
 
 
 def occupied_regions(spec: dict) -> list[dict]:
