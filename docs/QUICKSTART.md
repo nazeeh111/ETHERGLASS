@@ -53,6 +53,30 @@ Open the loopback address printed in the terminal. If the port is occupied, choo
 
 The scatter plot contains unsynchronized samples. Its shape is not symbol EVM. The residual includes interference, noise, and target reconstruction errors.
 
+## Revisit a short event
+
+1. With the whole recording open, move to **Review row**. It starts at
+   the row with the largest density. Use the arrow keys to step through
+   time. Home and End reach the first and last rows. The readout shows
+   the original sample interval of the strongest window in that row.
+2. Choose **Use peak window** to draft that interval while keeping the
+   target offset. **Apply** recalculates the measurements. The export
+   button stays unavailable while the controls differ from the last result.
+   Rows at the display floor and windows shorter than 64 samples cannot
+   supply this shortcut. Enter a wider interval in milliseconds instead.
+3. The time axis and controls refer to the original recording, including
+   after a crop. Drag across the entire plot to keep the current interval
+   with a zero offset. Dragging horizontally changes the offset using the
+   midpoint. A target must lie strictly inside the frequency edges.
+
+In `analysis.json`, `waterfall.peak_frames[waterfall.peak_row]` gives the
+strongest window when the row index is present. Its start is inclusive
+and stop is exclusive. Pass these exact indices to `--start` and `--stop`
+on the **original** capture. The display holds each frequency bin's
+maximum over a row. Peaks in the same row can occur at different times.
+Use the Welch spectrum for an averaged density. The waterfall always
+shows the mixture, including when reviewing a reconstructed component.
+
 ## Your own recording
 
 Supply a `.sigmf-data` file with its `.sigmf-meta` sidecar, or raw interleaved complex samples plus an explicit sample rate, center frequency, and encoding. Enter RF center 0 for a baseband simulation. Raw input follows `I0,Q0,I1,Q1,…`; it is not a mono WAV file.

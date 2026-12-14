@@ -13,7 +13,7 @@ Analyze complex I/Q samples, the two components of a recorded radio waveform. Co
 
 **An estimate is only part of the evidence.** These are the actual exported components of the existing fixed synthetic reference, with the same `0 Hz` target offset and `125 kbaud` prior. The target estimate and unassigned residual share one spectral reference. Recombining their samples checks arithmetic accounting; it does not establish correct separation or identify a second transmitter. Hybrid requires the optional neural runtime; the default CPU demo below uses Bandpass.
 
-[Reproduce and reopen the exports](docs/presentation/README.md) · [Complete synthetic export bundle](docs/presentation/reference-exports.zip) · [Raw arrays and provenance](docs/presentation/provenance.json) · [Vector figure](docs/presentation/exported-components.svg) · [Actual current observatory](docs/presentation/observatory-current.png)
+[Reproduce and reopen the exports](docs/presentation/README.md) · [Complete synthetic export bundle](docs/presentation/reference-exports.zip) · [Raw arrays and provenance](docs/presentation/provenance.json) · [Vector figure](docs/presentation/exported-components.svg) · [Recorded November observatory](docs/presentation/observatory-current.png)
 
 Current source is **0.1.1.dev0**, an unreleased development build. The bundled synthetic demo reports training-seed disagreement as an **indicator**, not a calibrated bound. The [earlier current-source capture](assets/observatory-current.md), v0.1.0 media, historical study, models and release assets keep their identities.
 
@@ -37,6 +37,19 @@ pip install -e .
 etherglass --version
 etherglass demo --output reference-run
 ```
+
+**Reopen one measured window.** The CLI prints the mixture's strongest
+waterfall frame. On this fixed example, the peak is at 54,687.5 Hz in
+samples `[448, 704)`. Inspect the same samples in the original recording.
+
+```sh
+etherglass analyze reference-run/mixture.sigmf-data --start 448 --stop 704 --output peak-window
+```
+
+The peak tells you where to look. It does not identify a transmitter or
+change the supplied 0 Hz target prior. [Review a row by keyboard](docs/QUICKSTART.md#revisit-a-short-event)
+or [check the display math](docs/ARCHITECTURE.md#waterfall-and-sample-coordinates).
+The illustration above retains the November export and its original window grid.
 
 The CLI demo defaults to **bandpass**. It saves the reference I/Q and metadata,
 analysis JSON, and separate target/residual evidence ZIPs. Other classical methods
@@ -78,7 +91,7 @@ hint; a requested neural method is never silently replaced by a classical one.
 
 ## What the instrument measures
 
-- Synchronized Welch spectrum, bounded-frame waterfall, complex I/Q waveform,
+- Synchronized Welch spectrum, all-sample peak-hold waterfall, complex I/Q waveform,
   and raw sample geometry. Time/frequency selection operates on actual samples.
 - Heuristic occupied-region detection and input diagnostics, with explicit
   sample-rate, frequency, encoding, checksum, and recording provenance.

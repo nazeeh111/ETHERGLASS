@@ -1,6 +1,7 @@
 include LICENSE README.md CITATION.cff CONTRIBUTING.md ARTIFACTS.json .gitignore .gitattributes
 recursive-include .github *.yml
 recursive-include docs *.md
+recursive-include docs/presentation *.py *.json *.png *.svg *.npz *.zip
 recursive-include research *.py *.json *.csv *.txt *.md *.png *.svg
 recursive-include models *.pt *.json *.csv *.npz
 recursive-include examples *.sigmf-data *.sigmf-meta *.json *.md *.npz LICENSE

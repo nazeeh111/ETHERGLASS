@@ -75,3 +75,35 @@ def test_unknown_required_extension_refused_but_optional_retained():
         r=client.post('/api/import',files={'data_file':('x',raw),
              'meta_file':('x.json',json.dumps(meta).encode())})
         assert r.status_code==expected,r.text
+
+
+def test_peak_window_in_crop_reopens_identical_original_samples():
+    x = np.zeros(65536, dtype=np.complex64)
+    x[30213:30469] = np.exp(2j * np.pi * np.arange(256) / 8)
+    raw, meta = encode_sigmf(x, 1e6, 0)
+    initial = client.post("/api/import", files={
+        "data_file": ("owned.sigmf-data", raw),
+        "meta_file": ("owned.sigmf-meta", json.dumps(meta).encode()),
+    })
+    assert initial.status_code == 200
+    capture = initial.json()["capture_id"]
+    def inspect(start, stop):
+        response = client.post("/api/analyze", json={
+            "capture_id": capture, "start_sample": start, "stop_sample": stop, "inspect_only": True,
+        })
+        assert response.status_code == 200, response.text
+        return response.json()
+    crop = inspect(7000, 60000)
+    w = crop["waterfall"]
+    assert w["row_edges_samples"][0] == 7000 and w["row_edges_samples"][-1] == 60000
+    peak = w["peak_frames"][w["peak_row"]]
+    lo, hi = peak["start_sample"], peak["stop_sample"]
+    assert lo < 30469 and 30213 < hi and peak["frequency_hz"] == 125000
+    accepted = inspect(lo, hi)
+    exported = client.get(f"/api/export/{capture}", params={
+        "component": "mixture", "expected_analysis_id": accepted["analysis_id"],
+    })
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as files:
+        selected = load_bytes(files.read("capture.sigmf-data"), metadata=json.loads(files.read("capture.sigmf-meta")))
+        np.testing.assert_array_equal(selected.samples, x[lo:hi])
